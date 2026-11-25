@@ -252,7 +252,9 @@ describe(`When reactive variable's value is changed`, () => {
       expect(postSpy).toHaveBeenCalledWith(testParams.testVarNewValue)
     else expect(postSpy).not.toHaveBeenCalled()
     if (testParams.expectToBePersisted) {
-      const persistedValue = getPersistedState()?.reactiveVars[testVarName]
+      const persistedValue = (await getPersistedState())?.reactiveVars[
+        testVarName
+      ]
       expect(canonicalSerialization(persistedValue)).toBe(
         canonicalSerialization(testParams.testVarNewValue)
       )

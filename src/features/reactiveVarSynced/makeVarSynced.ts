@@ -52,7 +52,6 @@ export const makeVarSynced = <T>(
   uniqueName: string,
   config?: RVarSyncedConfigType<T>
 ): ReactiveVarSynced<T> => {
-  const persistedReactiveVars = getPersistedReactiveVars()
   /** The new reactive variable. */
   const reactiveVar = makeVar(value)
   ChannelNames.validateUniqueness(
@@ -61,12 +60,13 @@ export const makeVarSynced = <T>(
   )
 
   /**
-   * Persisted apollo state is restored once the page loads.
+   * Persisted reactive variable is restored once the page loads.
    * The value from the persisted state overwrites the {@link value} from the arguments.
    */
-  if (uniqueName in persistedReactiveVars)
-    value = persistedReactiveVars[uniqueName] as T
-  reactiveVar(value)
+  getPersistedReactiveVars().then((persistedReactiveVars) => {
+    if (uniqueName in persistedReactiveVars)
+      reactiveVar(persistedReactiveVars[uniqueName] as T)
+  })
 
   const reactiveVarBc = new SerializingBroadcastChannel(
     uniqueName
@@ -126,11 +126,9 @@ export const makeVarSynced = <T>(
     )
       return toReturn
 
-    try {
-      persistReactiveVar(uniqueName, newValue)
-    } catch (err) {
+    persistReactiveVar(uniqueName, newValue).catch((err) => {
       console.error('Error while persisting reactive variables.\n', err)
-    }
+    })
     return toReturn
   }
 

@@ -1,6 +1,7 @@
 import { ApolloLink } from '@apollo/client'
 import type { createSharedClient } from 'graphql-shared-ws'
-import { catchError, finalize, map } from 'rxjs'
+import { catchError, finalize, from, map, switchMap } from 'rxjs'
+import { restoringPersistedState } from '../../util/restoringPersistedState'
 import { synchronizationDebouncer } from '../../util/synchronizationDebouncer'
 
 /**
@@ -39,7 +40,17 @@ export const stateSyncLink = new ApolloLink((operation, forward) => {
 
   synchronizationDebouncer.graphqlRequestStarted(operation)
 
-  return forward(operation).pipe(
+  const response$ =
+    restoringPersistedState.isResolved ||
+    !restoringPersistedState.restoreStarted
+      ? forward(operation)
+      : from(restoringPersistedState.promise).pipe(
+          switchMap(() => {
+            return forward(operation)
+          })
+        )
+
+  return response$.pipe(
     map((response) => {
       synchronizationDebouncer.graphqlRequestCompleted(operation)
       return response

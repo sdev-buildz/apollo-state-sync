@@ -8,8 +8,10 @@ import {
 /**
  * Fetches the persisted reactive variables from local storage.
  */
-export function getPersistedReactiveVars(): PersistedStateType['reactiveVars'] {
-  const persistedState = getPersistedState()
+export async function getPersistedReactiveVars(): Promise<
+  PersistedStateType['reactiveVars']
+> {
+  const persistedState = await getPersistedState()
   return persistedState?.reactiveVars ?? {}
 }
 
@@ -18,11 +20,11 @@ export function getPersistedReactiveVars(): PersistedStateType['reactiveVars'] {
  * @param name - The unique key used to store the variable in `localStorage`.
  * @param value - The reactive variable instance or current value to be persisted.
  */
-export function persistReactiveVar(
+export async function persistReactiveVar(
   name: string,
   value: ReturnType<ReactiveVar<unknown>>
 ) {
-  updatePersistedState({
+  await updatePersistedState({
     reactiveVars: {
       [name]: value,
     },
