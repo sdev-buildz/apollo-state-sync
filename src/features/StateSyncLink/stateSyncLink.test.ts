@@ -1,11 +1,13 @@
 import type { ApolloClient } from '@apollo/client'
 import { ApolloLink, execute, gql, Observable } from '@apollo/client'
+import { waitForNextTick } from '@root/src/util/waitForNextTick'
 import { OperationTypeNode, print } from 'graphql'
 import type { Sink, SubscribePayload } from 'graphql-ws'
 import type { Subscriber } from 'rxjs'
 import { type Observer } from 'rxjs'
 import { typedObjectEntries } from 'ts-strict-utils'
 import { beforeEach, describe, expect, test, vi, type Mock } from 'vitest'
+import { restoringPersistedState } from '../../util/restoringPersistedState'
 import { synchronizationDebouncer } from '../../util/synchronizationDebouncer'
 import { stateSyncLink } from './stateSyncLink'
 
@@ -121,6 +123,22 @@ describe('StateSyncLink', () => {
     )) {
       apiObj.observers = []
     }
+  })
+
+  test('GraphQL requests wait until persisted state restoration completes.', async () => {
+    const subscription = execute(linkChain, operation1, {
+      client: {} as ApolloClient,
+    }).subscribe()
+
+    expect(terminatingLinkHandlerMock).not.toHaveBeenCalled()
+    await waitForNextTick()
+    expect(terminatingLinkHandlerMock).not.toHaveBeenCalled()
+
+    restoringPersistedState.resolve(true)
+    await restoringPersistedState.promise
+
+    expect(terminatingLinkHandlerMock).toHaveBeenCalledTimes(1)
+    subscription.unsubscribe()
   })
 
   test(`GraphQL request operations should be forwarded.`, () => {

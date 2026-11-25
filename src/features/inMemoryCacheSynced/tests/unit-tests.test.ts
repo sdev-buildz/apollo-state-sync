@@ -58,8 +58,8 @@ describe.each<{
   /**
    * Compares the persisted state with the current state of the in-memory cache.
    */
-  const compareLsAndCache = (expectToBeEqual = true) => {
-    const persistedData = getPersistedState()
+  const compareLsAndCache = async (expectToBeEqual = true) => {
+    const persistedData = await getPersistedState()
     const extracted = inMemoryCache.extract()
     if (expectToBeEqual) expect(persistedData?.cache).toStrictEqual(extracted)
     else expect(persistedData?.cache).not.toStrictEqual(extracted)
@@ -126,7 +126,7 @@ describe.each<{
     expect(inMemoryCache.extract()).toStrictEqual(persistedState.cache)
   })
 
-  it('preserves persisted functions when the in-memory cache is persisted.', () => {
+  it('preserves persisted functions when the in-memory cache is persisted.', async () => {
     const persistedFunction = () => 'persisted function'
     updatePersistedState({
       reactiveVars: { functionValue: persistedFunction },
@@ -134,7 +134,8 @@ describe.each<{
 
     persistInMemoryCache(inMemoryCache)
 
-    const restoredFunction = getPersistedState()?.reactiveVars.functionValue
+    const restoredFunction = (await getPersistedState())?.reactiveVars
+      .functionValue
     expect(typeof restoredFunction).toBe('function')
     if (typeof restoredFunction !== 'function')
       throw new TypeError('Expected the persisted value to be a function')

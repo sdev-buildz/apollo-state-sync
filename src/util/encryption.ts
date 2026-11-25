@@ -1,0 +1,136 @@
+/**
+ *  AES-GCM 256-bit encryption for session data.
+ *  Can use session token, auth-token, user password, etc... as the secret key.
+ */
+export class SessionEncryption {
+  private static aesKey: CryptoKey | undefined
+
+  private static nonce: Uint8Array<ArrayBuffer> = new Uint8Array(12).fill(0)
+
+  public static async setSecretKey(secretKey: string | undefined) {
+    if (secretKey === undefined) {
+      SessionEncryption.aesKey = undefined
+      return
+    }
+    SessionEncryption.aesKey =
+      await SessionEncryption.getAesKeyFromString(secretKey)
+  }
+
+  /**
+   * Set value of nonce ( IV - Initialization Vector ).
+   * Strings should be either a comma-separated list of bytes or a string that will be converted to bytes using UTF-8 encoding.
+   */
+  public static setNonce(nonce: Uint8Array | string) {
+    let nonceBytes: Uint8Array
+
+    if (typeof nonce === 'string') {
+      nonceBytes = nonce.includes(',')
+        ? new Uint8Array(nonce.split(',').map((value) => Number(value.trim())))
+        : new TextEncoder().encode(nonce)
+    } else {
+      nonceBytes = nonce
+    }
+
+    SessionEncryption.nonce = Uint8Array.from(
+      { length: 12 },
+      (_, index) => nonceBytes[index] ?? 0
+    )
+  }
+
+  /**
+   * Sets AES encryption key and nonce ( IV - Initialization Vector ).
+   * @param secretKey - The secret key used for AES encryption.
+   * @param nonce - The nonce (IV) used for AES encryption, either as a Uint8Array or a string.
+   *                If a string is provided, it can be either a comma-separated list of bytes or a regular string that will be converted to bytes using UTF-8 encoding.
+   *                The nonce will be truncated or padded to ensure it is exactly 12 bytes long.
+   */
+  public static async setParameters(
+    secretKey: string,
+    nonce: Uint8Array | string
+  ) {
+    await SessionEncryption.setSecretKey(secretKey)
+    SessionEncryption.setNonce(nonce)
+  }
+
+  /**
+   * Resets the AES encryption key and nonce (IV) to their default values.
+   * Used when user logs out.
+   */
+  public static resetParameters() {
+    SessionEncryption.aesKey = undefined
+    SessionEncryption.nonce = new Uint8Array(12).fill(0)
+  }
+
+  /** Gets AES encryption key {@link CryptoKey} from the secret string */
+  private static async getAesKeyFromString(secret: string): Promise<CryptoKey> {
+    const enc = new TextEncoder()
+
+    // 1. Hash the string with SHA-256 to guarantee a 32-byte (256-bit) buffer
+    const keyHash = await window.crypto.subtle.digest(
+      'SHA-256',
+      enc.encode(secret)
+    )
+
+    // 2. Import the 32-byte hash directly as an AES-256-GCM key
+    return window.crypto.subtle.importKey(
+      'raw',
+      keyHash,
+      { name: 'AES-GCM' },
+      false,
+      ['encrypt', 'decrypt']
+    )
+  }
+
+  /**
+   * Encrypt plaintext string and encode into Base64 string.
+   * If there is no {@link SessionEncryption.aesKey} set, returns the original plaintext.
+   */
+  public static async encryptText(plaintext: string): Promise<string> {
+    if (!SessionEncryption.aesKey) return plaintext
+
+    const encoder = new TextEncoder()
+    const dataArrBuff = encoder.encode(plaintext)
+
+    // Generate a unique 12-byte (96-bit) Initialization Vector (IV) per encryption
+    // const iv = window.crypto.getRandomValues(new Uint8Array(12))
+    const iv = SessionEncryption.nonce ?? new Uint8Array(12).fill(0)
+
+    const ciphertextBuffer = await window.crypto.subtle.encrypt(
+      { name: 'AES-GCM', iv },
+      SessionEncryption.aesKey,
+      dataArrBuff
+    )
+
+    // Combine IV and ciphertext into one array for storage/transmission
+    const combined = new Uint8Array(iv.length + ciphertextBuffer.byteLength)
+    combined.set(iv, 0)
+    combined.set(new Uint8Array(ciphertextBuffer), iv.length)
+
+    // Convert to Base64 for easy handling
+    return btoa(String.fromCharCode(...combined))
+  }
+
+  /**
+   * Decrypt Base64 string and decode into plaintext string.
+   * If there is no {@link SessionEncryption.aesKey} set, returns the given string.
+   */
+  public static async decryptText(base64Ciphertext: string): Promise<string> {
+    if (!SessionEncryption.aesKey) return base64Ciphertext
+
+    const binaryString = atob(base64Ciphertext)
+    const combined = Uint8Array.from(binaryString, (character) =>
+      character.charCodeAt(0)
+    )
+
+    const iv = combined.slice(0, 12)
+    const ciphertext = combined.slice(12)
+
+    const plaintextBuffer = await window.crypto.subtle.decrypt(
+      { name: 'AES-GCM', iv },
+      SessionEncryption.aesKey,
+      ciphertext
+    )
+
+    return new TextDecoder().decode(plaintextBuffer)
+  }
+}
