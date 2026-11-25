@@ -3,16 +3,17 @@ import {
   getPersistedState,
   updatePersistedState,
 } from '../../../util/persistedState'
+import { restoringPersistedState } from '../../../util/restoringPersistedState'
 
 /**
  * Persists the state of the cache to the the local storage,
  *  so that new browsing contexts can rettore.
  */
-export const persistInMemoryCache = (
+export const persistInMemoryCache = async (
   inMemoryStore: Pick<InMemoryCache, 'extract'>
 ) => {
   const data = inMemoryStore.extract()
-  updatePersistedState({
+  await updatePersistedState({
     cache: data,
   })
 }
@@ -20,11 +21,12 @@ export const persistInMemoryCache = (
 /**
  * Restores from local storage. Used when web page loads.
  */
-export const restorePersisted = (
+export const restorePersisted = async (
   inMemoryStore: Pick<InMemoryCache, 'extract' | 'restore'>
 ) => {
   try {
-    const persistedState = getPersistedState()
+    restoringPersistedState.restoreStarted = true
+    const persistedState = await getPersistedState()
 
     if (!persistedState || Date.now() > persistedState.expiresAt) {
       /** If the cache is expired, do not restore */
@@ -38,5 +40,7 @@ export const restorePersisted = (
   } catch (err) {
     console.error('Error while restoring persisted cache state.\n', err)
     return
+  } finally {
+    restoringPersistedState.resolve(true)
   }
 }

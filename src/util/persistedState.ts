@@ -1,6 +1,7 @@
 import type { NormalizedCacheObject } from '@apollo/client'
 import { canonicalSerialization, deserialize } from 'canonical-serialization'
 import { globalConfig } from '../globalConfig'
+import { SessionEncryption } from './encryption'
 
 /**
  * Represents the structure of the Apollo Client state saved in persistent storage.
@@ -23,11 +24,15 @@ const persistedStateKey = 'apollo-persisted-state'
  * saved, or the saved state has expired.
  * @returns the unexpired persisted state, if available.
  */
-export const getPersistedState = (): PersistedStateType | undefined => {
+export const getPersistedState = async (): Promise<
+  PersistedStateType | undefined
+> => {
   if (typeof window === 'undefined') return undefined
   const stringifiedState = localStorage.getItem(persistedStateKey)
   if (!stringifiedState) return
-  const persistedState = deserialize(stringifiedState) as PersistedStateType
+  const persistedState = deserialize(
+    await SessionEncryption.decryptText(stringifiedState)
+  ) as PersistedStateType
 
   if ((persistedState?.expiresAt ?? 0) <= Date.now()) {
     return undefined
@@ -43,16 +48,19 @@ export const getPersistedState = (): PersistedStateType | undefined => {
  * @param state - the complete state object to persist.
  * @param overwriteExpiresAt - whether to replace an existing expiration time.
  */
-export const setPersistedState = (
+export const setPersistedState = async (
   state: PersistedStateType,
   overwriteExpiresAt = false
-): void => {
+): Promise<void> => {
   if (typeof window === 'undefined') return
   if (!overwriteExpiresAt) {
-    const previousExpiresAt = getPersistedState()?.expiresAt
+    const previousExpiresAt = (await getPersistedState())?.expiresAt
     state.expiresAt = previousExpiresAt ?? state.expiresAt
   }
-  localStorage.setItem(persistedStateKey, canonicalSerialization(state))
+  localStorage.setItem(
+    persistedStateKey,
+    await SessionEncryption.encryptText(canonicalSerialization(state))
+  )
 }
 
 /**
@@ -63,10 +71,10 @@ export const setPersistedState = (
  * persisted-cache expiry interval.
  * @param state - the state fields to add or replace.
  */
-export const updatePersistedState = (
+export const updatePersistedState = async (
   state: Partial<PersistedStateType>
-): void => {
-  const lastSetState = getPersistedState()
+): Promise<void> => {
+  const lastSetState = await getPersistedState()
   const stateToSet: PersistedStateType = {
     cache: state.cache ?? lastSetState?.cache ?? {},
     reactiveVars: { ...lastSetState?.reactiveVars, ...state.reactiveVars },
@@ -75,5 +83,5 @@ export const updatePersistedState = (
       lastSetState?.expiresAt ??
       Date.now() + (globalConfig.persistedCacheExpiryMilliseconds ?? 0),
   }
-  setPersistedState(stateToSet)
+  await setPersistedState(stateToSet)
 }
