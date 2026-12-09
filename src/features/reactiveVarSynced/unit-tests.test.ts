@@ -5,6 +5,7 @@ import { globalConfig } from '../../globalConfig'
 import { MockBroadcastChannel } from '../../lib/MockBroadcastChannel'
 import { getPersistedState } from '../../util/persistedState'
 import { synchronizationDebouncer } from '../../util/synchronizationDebouncer'
+import { waitForNextTick } from '../../util/waitForNextTick'
 import { ChannelNames, makeVarSynced } from './makeVarSynced'
 import { persistReactiveVar } from './util/persistance'
 import type {
@@ -62,9 +63,11 @@ it('includes the features of normal reactive variables.', () => {
   expect(var1()).toBe(false)
 })
 
-test('restores persisted reactive variables during initialization', () => {
-  persistReactiveVar(testVarData.name, testVarData.value)
+test('restores persisted reactive variables during initialization', async () => {
+  await persistReactiveVar(testVarData.name, testVarData.value)
   const testVar = makeVarSynced(1, testVarData.name)
+  await waitForNextTick()
+
   expect(testVar()).toBe(testVarData.value)
 })
 
@@ -246,7 +249,9 @@ describe(`When reactive variable's value is changed`, () => {
 
     //  awaiting debounce timeout
 
-    vi.advanceTimersByTime(globalConfig.synchronizationDebounceTimeoutMs)
+    await vi.advanceTimersByTimeAsync(
+      globalConfig.synchronizationDebounceTimeoutMs
+    )
 
     if (testParams.expectToBebroadcast)
       expect(postSpy).toHaveBeenCalledWith(testParams.testVarNewValue)

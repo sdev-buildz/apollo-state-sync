@@ -69,4 +69,60 @@ describe('SessionEncryption', () => {
       plaintext
     )
   })
+
+  it.each([
+    {
+      nonce: new Uint8Array([1, 2, 3, 4]),
+      expectedNonce: [1, 2, 3, 4, 0, 0, 0, 0, 0, 0, 0, 0],
+      description: 'shorter than 12 bytes',
+    },
+    {
+      nonce: new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]),
+      expectedNonce: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+      description: 'exactly 12 bytes',
+    },
+    {
+      nonce: new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]),
+      expectedNonce: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+      description: 'longer than 12 bytes',
+    },
+  ])(
+    'normalizes a nonce that is $description',
+    async ({ nonce, expectedNonce }) => {
+      await SessionEncryption.setParameters('test-secret', nonce)
+
+      const encrypted = await SessionEncryption.encryptText('session state')
+      const encryptedBytes = Uint8Array.from(atob(encrypted), (character) =>
+        character.charCodeAt(0)
+      )
+
+      expect(Array.from(encryptedBytes.slice(0, 12))).toEqual(expectedNonce)
+    }
+  )
+
+  it('resets the key and nonce to their defaults.', async () => {
+    await SessionEncryption.setParameters(
+      'test-secret',
+      '1,2,3,4,5,6,7,8,9,10,11,12'
+    )
+    SessionEncryption.resetParameters()
+
+    const plaintext = 'session state'
+    await expect(SessionEncryption.encryptText(plaintext)).resolves.toBe(
+      plaintext
+    )
+
+    await SessionEncryption.setSecretKey('test-secret')
+    const encrypted = await SessionEncryption.encryptText(plaintext)
+    const encryptedBytes = Uint8Array.from(atob(encrypted), (character) =>
+      character.charCodeAt(0)
+    )
+
+    expect(Array.from(encryptedBytes.slice(0, 12))).toEqual(
+      new Array(12).fill(0)
+    )
+    await expect(SessionEncryption.decryptText(encrypted)).resolves.toBe(
+      plaintext
+    )
+  })
 })
