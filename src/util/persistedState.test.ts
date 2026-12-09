@@ -10,15 +10,15 @@ describe('when window is undefined', () => {
   afterAll(() => {
     vi.unstubAllGlobals()
   })
-  test('getPersistedState returns undefiend.', () => {
-    expect(getPersistedState()).toBeUndefined()
+  test('getPersistedState returns undefiend.', async () => {
+    expect(await getPersistedState()).toBeUndefined()
   })
-  test('updatePersistedState returns undefiend.', () => {
-    expect(updatePersistedState({ cache: {} })).toBeUndefined()
+  test('updatePersistedState returns undefiend.', async () => {
+    expect(await updatePersistedState({ cache: {} })).toBeUndefined()
   })
-  test('setPersistedState returns undefiend.', () => {
+  test('setPersistedState returns undefiend.', async () => {
     expect(
-      setPersistedState(
+      await setPersistedState(
         { cache: {}, expiresAt: Date.now() + 1000, reactiveVars: {} },
         true
       )

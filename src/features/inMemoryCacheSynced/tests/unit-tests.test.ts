@@ -13,6 +13,7 @@ import { canonicalSerialization } from 'canonical-serialization'
 import { print } from 'graphql'
 import { beforeEach, describe, expect, it, test, vi, type Mock } from 'vitest'
 import { synchronizationDebouncer } from '../../../util/synchronizationDebouncer'
+import { waitForNextTick } from '../../../util/waitForNextTick'
 import { InMemoryCacheSynced } from '../InMemoryCacheSynced'
 import {
   cacheOperationsToSync,
@@ -108,7 +109,7 @@ describe.each<{
     await resetInMemoryCache()
   })
 
-  it('restores persisted cache during initialization.', () => {
+  it('restores persisted cache during initialization.', async () => {
     const persistedState: Parameters<typeof updatePersistedState>[0] = {
       cache: {
         'Post:1': {
@@ -120,19 +121,19 @@ describe.each<{
         },
       },
     }
-    updatePersistedState(persistedState)
+    await updatePersistedState(persistedState)
     inMemoryCache = cacheInitializer()
-
+    await waitForNextTick()
     expect(inMemoryCache.extract()).toStrictEqual(persistedState.cache)
   })
 
   it('preserves persisted functions when the in-memory cache is persisted.', async () => {
     const persistedFunction = () => 'persisted function'
-    updatePersistedState({
+    await updatePersistedState({
       reactiveVars: { functionValue: persistedFunction },
     })
 
-    persistInMemoryCache(inMemoryCache)
+    await persistInMemoryCache(inMemoryCache)
 
     const restoredFunction = (await getPersistedState())?.reactiveVars
       .functionValue
@@ -150,7 +151,9 @@ describe.each<{
     expect(debounceSpy).toHaveBeenCalledTimes(1)
     expect(postSpy).not.toHaveBeenCalled()
 
-    vi.advanceTimersByTime(globalConfig.synchronizationDebounceTimeoutMs)
+    await vi.advanceTimersByTimeAsync(
+      globalConfig.synchronizationDebounceTimeoutMs
+    )
     //  The write operation should be broadcast
     expect(postSpy).toHaveBeenCalledWith<[CacheSyncMessageTypeMap['write']]>({
       operationName: 'write',
@@ -186,7 +189,9 @@ describe.each<{
       },
     })
 
-    vi.advanceTimersByTime(globalConfig.synchronizationDebounceTimeoutMs)
+    await vi.advanceTimersByTimeAsync(
+      globalConfig.synchronizationDebounceTimeoutMs
+    )
     expect(debounceSpy).not.toHaveBeenCalled()
     expect(postSpy).not.toHaveBeenCalled()
 
@@ -230,7 +235,9 @@ describe.each<{
     expect(debounceSpy).toHaveBeenCalledTimes(1)
     expect(postSpy).not.toHaveBeenCalled()
 
-    vi.advanceTimersByTime(globalConfig.synchronizationDebounceTimeoutMs)
+    await vi.advanceTimersByTimeAsync(
+      globalConfig.synchronizationDebounceTimeoutMs
+    )
 
     expect(postSpy).toHaveBeenCalledWith<[CacheSyncMessageTypeMap['evict']]>({
       operationName: 'evict',
@@ -250,7 +257,9 @@ describe.each<{
     expect(debounceSpy).toHaveBeenCalledTimes(1)
     expect(postSpy).not.toHaveBeenCalled()
 
-    vi.advanceTimersByTime(globalConfig.synchronizationDebounceTimeoutMs)
+    await vi.advanceTimersByTimeAsync(
+      globalConfig.synchronizationDebounceTimeoutMs
+    )
 
     expect(postSpy).toHaveBeenCalledWith<[CacheSyncMessageTypeMap['modify']]>(
       testData.modify.message
@@ -306,7 +315,9 @@ describe.each<{
 
       inMemoryCache.evict({ id: toBeEvictedCacheId })
 
-      vi.advanceTimersByTime(globalConfig.synchronizationDebounceTimeoutMs)
+      await vi.advanceTimersByTimeAsync(
+        globalConfig.synchronizationDebounceTimeoutMs
+      )
       vi.clearAllMocks()
 
       if (testProps.retain) {
@@ -315,7 +326,9 @@ describe.each<{
         expect(debounceSpy).toHaveBeenCalledTimes(1)
         expect(postSpy).not.toHaveBeenCalled()
 
-        vi.advanceTimersByTime(globalConfig.synchronizationDebounceTimeoutMs)
+        await vi.advanceTimersByTimeAsync(
+          globalConfig.synchronizationDebounceTimeoutMs
+        )
 
         // retain should have been broadcasted
         expect(postSpy).toHaveBeenLastCalledWith<
@@ -335,7 +348,9 @@ describe.each<{
         expect(debounceSpy).toHaveBeenCalledTimes(1)
         expect(postSpy).not.toHaveBeenCalled()
 
-        vi.advanceTimersByTime(globalConfig.synchronizationDebounceTimeoutMs)
+        await vi.advanceTimersByTimeAsync(
+          globalConfig.synchronizationDebounceTimeoutMs
+        )
 
         // release should have been broadcasted
         expect(postSpy).toHaveBeenLastCalledWith<
@@ -348,7 +363,9 @@ describe.each<{
       // performing gc operation
       const r = inMemoryCache.gc(...testData.gc.message.args)
 
-      vi.advanceTimersByTime(globalConfig.synchronizationDebounceTimeoutMs)
+      await vi.advanceTimersByTimeAsync(
+        globalConfig.synchronizationDebounceTimeoutMs
+      )
 
       expect(postSpy).toHaveBeenCalledWith<[CacheSyncMessageTypeMap['gc']]>(
         testData.gc.message
@@ -369,7 +386,9 @@ describe.each<{
     expect(debounceSpy).toHaveBeenCalledTimes(1)
     expect(postSpy).not.toHaveBeenCalled()
 
-    vi.advanceTimersByTime(globalConfig.synchronizationDebounceTimeoutMs)
+    await vi.advanceTimersByTimeAsync(
+      globalConfig.synchronizationDebounceTimeoutMs
+    )
 
     expect(postSpy).toHaveBeenCalledWith<[CacheSyncMessageTypeMap['reset']]>(
       testData.reset.message
@@ -395,11 +414,14 @@ describe.each<{
         ...testData[operationToSkip].message.args
       )
       expect(debounceSpy).not.toHaveBeenCalled()
+      await waitForNextTick()
       expect(localStorageSetSpy).toHaveBeenCalled()
 
       //  awaiting debounce
 
-      vi.advanceTimersByTime(globalConfig.synchronizationDebounceTimeoutMs)
+      await vi.advanceTimersByTimeAsync(
+        globalConfig.synchronizationDebounceTimeoutMs
+      )
 
       // expect not to have been broadcasted
       expect(postSpy).not.toHaveBeenCalled()
@@ -435,7 +457,9 @@ describe.each<{
         ...testData[operationToSkip].message.args
       )
 
-      vi.advanceTimersByTime(globalConfig.synchronizationDebounceTimeoutMs)
+      await vi.advanceTimersByTimeAsync(
+        globalConfig.synchronizationDebounceTimeoutMs
+      )
 
       expect(localStorageSetSpy).not.toHaveBeenCalled()
       if (
@@ -450,7 +474,8 @@ describe.each<{
   it(`doesn't restore expired persisted cache.`, async () => {
     const expiryMilliseconds = globalConfig.persistedCacheExpiryMilliseconds
     /** Persisting cache. */
-    persistInMemoryCache(inMemoryCache)
+    await persistInMemoryCache(inMemoryCache)
+
     expect(localStorageSetSpy).toHaveBeenCalledTimes(1)
 
     vi.clearAllMocks()
