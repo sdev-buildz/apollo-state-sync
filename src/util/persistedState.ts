@@ -15,7 +15,7 @@ export type PersistedStateType = {
 /**
  * LocalStorage key for persisted state.
  */
-const persistedStateKey = 'apollo-persisted-state'
+export const persistedStateKey = 'apollo-persisted-state'
 
 /**
  * Reads the persisted Apollo Client state from local storage.
@@ -27,17 +27,26 @@ const persistedStateKey = 'apollo-persisted-state'
 export const getPersistedState = async (): Promise<
   PersistedStateType | undefined
 > => {
-  if (typeof window === 'undefined') return undefined
-  const stringifiedState = localStorage.getItem(persistedStateKey)
-  if (!stringifiedState) return
-  const persistedState = deserialize(
-    await SessionEncryption.decryptText(stringifiedState)
-  ) as PersistedStateType
+  try {
+    if (typeof window === 'undefined') return undefined
+    const stringifiedState = localStorage.getItem(persistedStateKey)
+    if (!stringifiedState) return
+    const persistedState = deserialize(
+      await SessionEncryption.decryptText(stringifiedState)
+    ) as PersistedStateType
 
-  if ((persistedState?.expiresAt ?? 0) <= Date.now()) {
-    return undefined
+    if (persistedState && !('expiresAt' in persistedState)) {
+      throw new Error('Persisted state is missing expiresAt property')
+    }
+
+    if ((persistedState?.expiresAt ?? 0) <= Date.now()) {
+      return undefined
+    }
+    return persistedState
+  } catch (error) {
+    // If decryption fails, the user must have logged out or the current user must be a different user.
+    localStorage.removeItem(persistedStateKey)
   }
-  return persistedState
 }
 
 /**
