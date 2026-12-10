@@ -3,6 +3,7 @@ import { SessionEncryption } from './encryption'
 
 describe('SessionEncryption', () => {
   it.each<{
+    tokenKey?: string
     secretKey: Parameters<(typeof SessionEncryption)['setSecretKey']>[0]
     testTitleSuffix: string
     disabled?: boolean
@@ -29,8 +30,18 @@ describe('SessionEncryption', () => {
         'assign undefined to encryption key to disable encrypt/decrypt.',
       disabled: true,
     },
+    {
+      secretKey: '1234',
+      tokenKey: 'session-token',
+      testTitleSuffix: 'uses secret from local storage.',
+    },
   ])(`encrypts and decrypts. $testTitleSuffix`, async (testParams) => {
-    await SessionEncryption.setSecretKey(testParams.secretKey)
+    if (testParams.tokenKey) {
+      localStorage.setItem(testParams.tokenKey, testParams.secretKey ?? '')
+      await SessionEncryption.setTokenKey(testParams.tokenKey)
+    } else {
+      await SessionEncryption.setSecretKey(testParams.secretKey)
+    }
 
     const plaintext = 'session state: \u4e16\u754c'
     const encrypted = await SessionEncryption.encryptText(plaintext)
@@ -105,8 +116,7 @@ describe('SessionEncryption', () => {
       'test-secret',
       '1,2,3,4,5,6,7,8,9,10,11,12'
     )
-    SessionEncryption.resetParameters()
-
+    await SessionEncryption.resetParameters()
     const plaintext = 'session state'
     await expect(SessionEncryption.encryptText(plaintext)).resolves.toBe(
       plaintext

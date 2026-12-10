@@ -4,6 +4,7 @@
  */
 export class SessionEncryption {
   private static aesKey: CryptoKey | undefined
+  private static lsKey: string | undefined
 
   private static nonce: Uint8Array<ArrayBuffer> = new Uint8Array(12).fill(0)
 
@@ -14,6 +15,22 @@ export class SessionEncryption {
     }
     SessionEncryption.aesKey =
       await SessionEncryption.getAesKeyFromString(secretKey)
+  }
+
+  /**
+   * Set the local storage key of the session-token or auth-token.
+   */
+  public static setTokenKey(lsKey: typeof SessionEncryption.lsKey) {
+    SessionEncryption.lsKey = lsKey
+  }
+
+  private static getAesKey() {
+    if (SessionEncryption.lsKey)
+      return SessionEncryption.getAesKeyFromString(
+        localStorage.getItem(SessionEncryption.lsKey) ?? ''
+      )
+
+    if (SessionEncryption.aesKey) return SessionEncryption.aesKey
   }
 
   /**
@@ -56,8 +73,9 @@ export class SessionEncryption {
    * Resets the AES encryption key and nonce (IV) to their default values.
    * Used when user logs out.
    */
-  public static resetParameters() {
-    SessionEncryption.aesKey = undefined
+  public static async resetParameters() {
+    await SessionEncryption.setSecretKey(undefined)
+    SessionEncryption.setTokenKey(undefined)
     SessionEncryption.nonce = new Uint8Array(12).fill(0)
   }
 
@@ -86,7 +104,8 @@ export class SessionEncryption {
    * If there is no {@link SessionEncryption.aesKey} set, returns the original plaintext.
    */
   public static async encryptText(plaintext: string): Promise<string> {
-    if (!SessionEncryption.aesKey) return plaintext
+    const aesKey = await SessionEncryption.getAesKey()
+    if (!aesKey) return plaintext
 
     const encoder = new TextEncoder()
     const dataArrBuff = encoder.encode(plaintext)
@@ -97,7 +116,7 @@ export class SessionEncryption {
 
     const ciphertextBuffer = await window.crypto.subtle.encrypt(
       { name: 'AES-GCM', iv },
-      SessionEncryption.aesKey,
+      aesKey,
       dataArrBuff
     )
 
@@ -115,7 +134,9 @@ export class SessionEncryption {
    * If there is no {@link SessionEncryption.aesKey} set, returns the given string.
    */
   public static async decryptText(base64Ciphertext: string): Promise<string> {
-    if (!SessionEncryption.aesKey) return base64Ciphertext
+    const aesKey = await SessionEncryption.getAesKey()
+
+    if (!aesKey) return base64Ciphertext
 
     const binaryString = atob(base64Ciphertext)
     const combined = Uint8Array.from(binaryString, (character) =>
@@ -127,7 +148,7 @@ export class SessionEncryption {
 
     const plaintextBuffer = await window.crypto.subtle.decrypt(
       { name: 'AES-GCM', iv },
-      SessionEncryption.aesKey,
+      aesKey,
       ciphertext
     )
 
