@@ -1,12 +1,29 @@
-import { afterAll, describe, expect, test, vi } from 'vitest'
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  test,
+  vi,
+} from 'vitest'
+import { SessionEncryption } from './encryption'
 import {
   getPersistedState,
+  persistedStateKey,
   setPersistedState,
   updatePersistedState,
 } from './persistedState'
 
 describe('when window is undefined', () => {
-  vi.stubGlobal('window', undefined)
+  beforeEach(() => {
+    vi.stubGlobal('window', undefined)
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
   afterAll(() => {
     vi.unstubAllGlobals()
   })
@@ -24,4 +41,40 @@ describe('when window is undefined', () => {
       )
     ).toBeUndefined()
   })
+})
+
+describe('encryption', () => {
+  it.each<{ newUser: boolean }>([{ newUser: false }, { newUser: true }])(
+    `removes persisted state, if the user had logged out or the user session had expired`,
+    async (testParams) => {
+      //  User logs in
+      await SessionEncryption.setSecretKey('first-user-token')
+
+      const expiresAt = Date.now() + 1000 * 60 * 60
+      localStorage.setItem('a', '1')
+      console.log(localStorage.getItem('a'))
+      // State is persisted
+      await setPersistedState({
+        cache: {},
+        expiresAt,
+        reactiveVars: { sampleVar: 1 },
+      })
+
+      const persistedValue = await getPersistedState()
+
+      expect(persistedValue).toBeDefined()
+      expect(localStorage.getItem(persistedStateKey)).toBeDefined()
+
+      //  User logs out
+      await SessionEncryption.setSecretKey(
+        testParams.newUser ? 'second-user-token' : undefined
+      )
+
+      const valueAfterExpiry = await getPersistedState()
+
+      expect(valueAfterExpiry).toBe(undefined)
+
+      expect(localStorage.getItem(persistedStateKey)).toBeNull()
+    }
+  )
 })
