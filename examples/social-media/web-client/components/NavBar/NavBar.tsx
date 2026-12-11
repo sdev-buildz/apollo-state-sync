@@ -10,7 +10,7 @@ import Toolbar from '@mui/material/Toolbar'
 import Typography from '@mui/material/Typography'
 import { visuallyHidden } from '@mui/utils'
 import { useContext } from 'react'
-import { AppContext } from '../../contexts/AppContext'
+import { AppContext, authToken, tokenKey } from '../../contexts/AppContext'
 import { ColorModeSwitch } from './ColorModeSwitch'
 
 /**
@@ -25,6 +25,16 @@ export const NavBar = () => {
   const getActualMode = (): NonNullable<typeof systemMode> => {
     const currMode = mode === 'system' ? systemMode : mode
     return currMode as ReturnType<typeof getActualMode>
+  }
+
+  const logIn = () => {
+    localStorage.setItem(tokenKey, authToken)
+    isLoggedIn(true)
+  }
+
+  const logOut = () => {
+    localStorage.removeItem(tokenKey)
+    isLoggedIn(false)
   }
 
   return (
@@ -74,7 +84,7 @@ export const NavBar = () => {
         <Button
           color='tertiary'
           variant='outlined'
-          onClick={() => isLoggedIn(!isLoggedIn())}
+          onClick={() => (isLoggedIn() ? logOut() : logIn())}
           startIcon={isLoggedInState ? <LoginIcon /> : <LogoutIcon />}
           style={{ textWrap: 'nowrap' }}
         >
