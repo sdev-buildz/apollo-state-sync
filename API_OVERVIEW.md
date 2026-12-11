@@ -48,6 +48,56 @@ const rVarSynced = makeVarSynced('random-value', 'a-unique-name')
 
 To share WebSocket connections and to avoid duplicate subscription channels across browsing contexts refer to [apollo-shared-ws package](https://www.npmjs.com/package/apollo-shared-ws).
 
+### Encrypt persisted state
+
+Configure encryption before initializing `InMemoryCacheSynced` or calling
+`makeVarSynced`. Persisted state is encrypted when a secret key or custom
+functions are configured, and is returned unchanged when encryption is not
+configured.
+
+#### Browser-side encryption
+
+Pass a secret key and nonce to encrypt persisted state locally with AES-GCM:
+
+```ts
+import { SessionEncryption } from 'apollo-state-sync'
+
+await SessionEncryption.setParameters(
+  authToken,
+  '1,2,3,4,5,6,7,8,9,10,11,12'
+)
+```
+
+You can also configure a secret key from a local-storage value. This is useful
+when the token may change after initialization:
+
+```ts
+SessionEncryption.setTokenKey('auth-token')
+```
+
+Call `SessionEncryption.resetParameters()` when the user logs out to clear the
+secret key, token key, custom encryption functions, and nonce.
+
+#### Server-side or custom encryption
+
+Supply custom asynchronous functions to delegate encryption and decryption:
+
+```ts
+import { SessionEncryption } from 'apollo-state-sync'
+
+// Encrypt persisted state with the backend.
+SessionEncryption.setCustomEncrypt(async (plainText) => {
+  const encryptedString = await callServerAPI(plainText)
+  return encryptedString
+})
+
+// Decrypt persisted state with the backend.
+SessionEncryption.setCustomDecrypt(async (encryptedString) => {
+  const plainText = await callServerAPI(encryptedString)
+  return plainText
+})
+```
+
 ## Architecture Diagram:
 
 ![img](assets/architecture-diagram.svg)
