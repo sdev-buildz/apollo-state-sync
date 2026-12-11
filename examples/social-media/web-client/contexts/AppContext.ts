@@ -1,5 +1,20 @@
-import { makeVarSynced, type ReactiveVarSynced } from 'apollo-state-sync'
+import {
+  makeVarSynced,
+  SessionEncryption,
+  type ReactiveVarSynced,
+} from 'apollo-state-sync'
 import { createContext } from 'react'
+
+/** LocalStorage key for session-token or auth-token */
+export const tokenKey = 'auth-token'
+
+/**
+ * Example auth-token for this example app.
+ * In production apps, this will be retreived from the backend server.
+ */
+export const authToken = '12341234'
+
+SessionEncryption.setTokenKey(tokenKey)
 
 /**
  * Type for the {@link AppContext}
