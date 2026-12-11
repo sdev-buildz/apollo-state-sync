@@ -32,6 +32,7 @@ Apollo State Sync solves this by keeping state in sync across browsing contexts 
   - other active app instances
 - Keeps Apollo cache and reactive variables synchronized in real time
 - Persists state across browser restarts and user sessions
+- Optionally, encrypts the persisted state with to protect user-specific data
 - Reuses a single shared WebSocket connection for GraphQL subscriptions
 - Minimizes duplicate network traffic by indexing GraphQL subscription channels by payload
 - Helps build multi-window and multi-tab apps without custom state plumbing
