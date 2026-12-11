@@ -39,12 +39,27 @@ export const stateSyncLink = new ApolloLink((operation, forward) => {
   if (operation.operationType === 'subscription') return forward(operation)
 
   synchronizationDebouncer.graphqlRequestStarted(operation)
-
-  const response$ = restoringPersistedState.isResolved
-    ? forward(operation)
-    : from(restoringPersistedState.promise).pipe(
-        switchMap(() => forward(operation))
-      )
+  console.log(
+    'in stateSyncLink. \nrestoringPersistedState.restoreStarted =',
+    restoringPersistedState.restoreStarted,
+    '\nrestoringPersistedState.isResolved =',
+    restoringPersistedState.isResolved
+  )
+  const response$ =
+    restoringPersistedState.isResolved ||
+    !restoringPersistedState.restoreStarted
+      ? forward(operation)
+      : from(restoringPersistedState.promise).pipe(
+          switchMap(() => {
+            console.log(
+              'in stateSyncLink. forwarding . \n!restoringPersistedState.restoreStarted =',
+              !restoringPersistedState.restoreStarted,
+              '\nrestoringPersistedState.isResolved =',
+              restoringPersistedState.isResolved
+            )
+            return forward(operation)
+          })
+        )
 
   return response$.pipe(
     map((response) => {

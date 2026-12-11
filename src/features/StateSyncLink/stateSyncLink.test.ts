@@ -126,6 +126,8 @@ describe('StateSyncLink', () => {
   })
 
   test('GraphQL requests wait until persisted state restoration completes.', async () => {
+    restoringPersistedState.restoreStarted = true
+
     const subscription = execute(linkChain, operation1, {
       client: {} as ApolloClient,
     }).subscribe()
@@ -135,7 +137,7 @@ describe('StateSyncLink', () => {
     expect(terminatingLinkHandlerMock).not.toHaveBeenCalled()
 
     restoringPersistedState.resolve(true)
-    await restoringPersistedState.promise
+    await restoringPersistedState.isResolved
 
     expect(terminatingLinkHandlerMock).toHaveBeenCalledTimes(1)
     subscription.unsubscribe()

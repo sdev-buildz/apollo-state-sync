@@ -25,6 +25,7 @@ export const restorePersisted = async (
   inMemoryStore: Pick<InMemoryCache, 'extract' | 'restore'>
 ) => {
   try {
+    restoringPersistedState.restoreStarted = true
     const persistedState = await getPersistedState()
 
     if (!persistedState || Date.now() > persistedState.expiresAt) {
