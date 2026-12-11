@@ -48,6 +48,26 @@ const rVarSynced = makeVarSynced('random-value', 'a-unique-name')
 
 To share WebSocket connections and to avoid duplicate subscription channels across browsing contexts refer to [apollo-shared-ws package](https://www.npmjs.com/package/apollo-shared-ws).
 
+### Encryption
+
+Encrypt the persisted state using a user or session specific secret such as session-token or auth-token.
+
+You should set the local storage key before initializing InMemoryCacheSynced and all of the makeVarSynced calls.
+
+@param tokenKey - the local storage key of the session-token or auth-token.\
+@returns void
+
+```ts
+import { useReactiveVar } from '@apollo/client/react'
+import { makeVarSynced, SessionEncryption } from 'apollo-state-sync'
+
+//  Set your local storage key for the secret session-token or auth-token.
+//  In this example, 'auth-token' is the local storage key.
+SessionEncryption.setTokenKey('auth-token')
+
+const rVarSynced = makeVarSynced('random-value', 'a-unique-name')
+```
+
 ## Architecture Diagram:
 
 ![img](assets/architecture-diagram.svg)
