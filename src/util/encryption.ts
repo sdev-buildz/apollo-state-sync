@@ -8,6 +8,40 @@ export class SessionEncryption {
 
   private static nonce: Uint8Array<ArrayBuffer> = new Uint8Array(12).fill(0)
 
+  /**
+   * Custom function to encrypt state.
+   * Can be used to perform server-side encryption.
+   */
+  public static customEncrypt:
+    typeof SessionEncryption.encryptText | undefined = undefined
+
+  /**
+   * Custom function to decrypt encrypted state.
+   * Can be used to perform server-side decryption.
+   */
+  public static customDecrypt:
+    typeof SessionEncryption.decryptText | undefined = undefined
+
+  /**
+   * To set the function which performs encryption of state.
+   * Can be used to perform server-side encryption.
+   */
+  public static setCustomEncrypt(
+    newFun: NonNullable<typeof SessionEncryption.customEncrypt>
+  ) {
+    SessionEncryption.customEncrypt = newFun
+  }
+
+  /**
+   * To set the function which performs decryption of encrypted state.
+   * Can be used to perform server-side decryption.
+   */
+  public static setCustomDecrypt(
+    newFun: NonNullable<typeof SessionEncryption.customDecrypt>
+  ) {
+    SessionEncryption.customDecrypt = newFun
+  }
+
   /** Set the value of auth-token or session-token with which the persisted state will be encrypted */
   public static async setSecretKey(secretKey: string | undefined) {
     if (secretKey === undefined) {
@@ -76,6 +110,8 @@ export class SessionEncryption {
   public static async resetParameters() {
     await SessionEncryption.setSecretKey(undefined)
     SessionEncryption.setTokenKey(undefined)
+    SessionEncryption.customEncrypt = undefined
+    SessionEncryption.customDecrypt = undefined
     SessionEncryption.nonce = new Uint8Array(12).fill(0)
   }
 
@@ -104,6 +140,10 @@ export class SessionEncryption {
    * If there is no {@link SessionEncryption.aesKey} set, returns the original plaintext.
    */
   public static async encryptText(plaintext: string): Promise<string> {
+    // Use custom function if set.
+    if (SessionEncryption.customEncrypt)
+      return SessionEncryption.customEncrypt(plaintext)
+
     const aesKey = await SessionEncryption.getAesKey()
     if (!aesKey) return plaintext
 
@@ -134,6 +174,10 @@ export class SessionEncryption {
    * If there is no {@link SessionEncryption.aesKey} set, returns the given string.
    */
   public static async decryptText(base64Ciphertext: string): Promise<string> {
+    // Use custom function if set.
+    if (SessionEncryption.customDecrypt)
+      return SessionEncryption.customDecrypt(base64Ciphertext)
+
     const aesKey = await SessionEncryption.getAesKey()
 
     if (!aesKey) return base64Ciphertext
