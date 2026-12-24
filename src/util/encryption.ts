@@ -3,7 +3,7 @@
  *  Can use session token, auth-token, user password, etc... as the secret key.
  */
 export class SessionEncryption {
-  private static aesKey: CryptoKey | undefined
+  private static aesKey: Promise<CryptoKey> | undefined
   private static lsKey: string | undefined
 
   private static nonce: Uint8Array<ArrayBuffer> = new Uint8Array(12).fill(0)
@@ -14,8 +14,7 @@ export class SessionEncryption {
       SessionEncryption.aesKey = undefined
       return
     }
-    SessionEncryption.aesKey =
-      await SessionEncryption.getAesKeyFromString(secretKey)
+    SessionEncryption.aesKey = SessionEncryption.getAesKeyFromString(secretKey)
   }
 
   /**

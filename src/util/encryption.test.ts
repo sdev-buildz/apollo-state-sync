@@ -38,9 +38,9 @@ describe('SessionEncryption', () => {
   ])(`encrypts and decrypts. $testTitleSuffix`, async (testParams) => {
     if (testParams.tokenKey) {
       localStorage.setItem(testParams.tokenKey, testParams.secretKey ?? '')
-      await SessionEncryption.setTokenKey(testParams.tokenKey)
+      SessionEncryption.setTokenKey(testParams.tokenKey)
     } else {
-      await SessionEncryption.setSecretKey(testParams.secretKey)
+      SessionEncryption.setSecretKey(testParams.secretKey)
     }
 
     const plaintext = 'session state: \u4e16\u754c'
