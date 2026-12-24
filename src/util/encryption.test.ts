@@ -55,6 +55,24 @@ describe('SessionEncryption', () => {
     )
   })
 
+  it.only(`supports server-side and custom functions to encrypt or decrypt.`, async () => {
+    const plaintext = 'session state: \u4e16\u754c'
+
+    const encryptedString = 'encrypted by custom function'
+
+    SessionEncryption.setCustomEncrypt(async () => encryptedString)
+    SessionEncryption.setCustomDecrypt(async () => plaintext)
+
+    const encrypted = await SessionEncryption.encryptText(plaintext)
+
+    expect(encrypted).not.toBe(plaintext)
+    expect(encrypted).toBe(encryptedString)
+
+    await expect(SessionEncryption.decryptText(encrypted)).resolves.toBe(
+      plaintext
+    )
+  })
+
   it('supports nonce ( IV - Initialization Vector ).', async () => {
     await SessionEncryption.setSecretKey('test-secret')
     await SessionEncryption.setNonce('1234')
