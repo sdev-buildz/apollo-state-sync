@@ -8,6 +8,7 @@ export class SessionEncryption {
 
   private static nonce: Uint8Array<ArrayBuffer> = new Uint8Array(12).fill(0)
 
+  /** Set the value of auth-token or session-token with which the persisted state will be encrypted */
   public static async setSecretKey(secretKey: string | undefined) {
     if (secretKey === undefined) {
       SessionEncryption.aesKey = undefined
