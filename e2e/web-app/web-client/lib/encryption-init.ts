@@ -26,6 +26,6 @@ if (customDeccrypt === 'true') {
 }
 const authToken = localStorage.getItem('auth-token-value')
 
-if (authToken) await SessionEncryption.setSecretKey(authToken)
+if (authToken) SessionEncryption.setSecretKey(authToken)
 
 //

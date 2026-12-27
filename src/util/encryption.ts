@@ -3,7 +3,7 @@
  *  Can use session token, auth-token, user password, etc... as the secret key.
  */
 export class SessionEncryption {
-  private static aesKey: Promise<CryptoKey> | undefined
+  private static secretKey: string | undefined = undefined
   private static lsKey: string | undefined
 
   private static nonce: Uint8Array<ArrayBuffer> = new Uint8Array(12).fill(0)
@@ -43,12 +43,8 @@ export class SessionEncryption {
   }
 
   /** Set the value of auth-token or session-token with which the persisted state will be encrypted */
-  public static async setSecretKey(secretKey: string | undefined) {
-    if (secretKey === undefined) {
-      SessionEncryption.aesKey = undefined
-      return
-    }
-    SessionEncryption.aesKey = SessionEncryption.getAesKeyFromString(secretKey)
+  public static setSecretKey(secretKey: string | undefined) {
+    SessionEncryption.secretKey = secretKey
   }
 
   /**
@@ -59,12 +55,13 @@ export class SessionEncryption {
   }
 
   private static getAesKey() {
-    if (SessionEncryption.lsKey)
-      return SessionEncryption.getAesKeyFromString(
-        localStorage.getItem(SessionEncryption.lsKey) ?? ''
-      )
+    const secretKey = SessionEncryption.lsKey
+      ? localStorage.getItem(SessionEncryption.lsKey)
+      : SessionEncryption.secretKey
 
-    if (SessionEncryption.aesKey) return SessionEncryption.aesKey
+    if (!secretKey) return undefined
+
+    return SessionEncryption.getAesKeyFromString(secretKey)
   }
 
   /**
@@ -95,11 +92,8 @@ export class SessionEncryption {
    *                If a string is provided, it can be either a comma-separated list of bytes or a regular string that will be converted to bytes using UTF-8 encoding.
    *                The nonce will be truncated or padded to ensure it is exactly 12 bytes long.
    */
-  public static async setParameters(
-    secretKey: string,
-    nonce: Uint8Array | string
-  ) {
-    await SessionEncryption.setSecretKey(secretKey)
+  public static setParameters(secretKey: string, nonce: Uint8Array | string) {
+    SessionEncryption.setSecretKey(secretKey)
     SessionEncryption.setNonce(nonce)
   }
 
@@ -107,8 +101,8 @@ export class SessionEncryption {
    * Resets the AES encryption key and nonce (IV) to their default values.
    * Used when user logs out.
    */
-  public static async resetParameters() {
-    await SessionEncryption.setSecretKey(undefined)
+  public static resetParameters() {
+    SessionEncryption.setSecretKey(undefined)
     SessionEncryption.setTokenKey(undefined)
     SessionEncryption.customEncrypt = undefined
     SessionEncryption.customDecrypt = undefined
@@ -137,7 +131,7 @@ export class SessionEncryption {
 
   /**
    * Encrypt plaintext string and encode into Base64 string.
-   * If there is no {@link SessionEncryption.aesKey} set, returns the original plaintext.
+   * If there is no encryption key or function set, returns the original plaintext.
    */
   public static async encryptText(plaintext: string): Promise<string> {
     // Use custom function if set.
@@ -171,12 +165,13 @@ export class SessionEncryption {
 
   /**
    * Decrypt Base64 string and decode into plaintext string.
-   * If there is no {@link SessionEncryption.aesKey} set, returns the given string.
+   * If there is no encryption key or function set, returns the given string.
    */
   public static async decryptText(base64Ciphertext: string): Promise<string> {
-    // Use custom function if set.
-    if (SessionEncryption.customDecrypt)
-      return SessionEncryption.customDecrypt(base64Ciphertext)
+    if (SessionEncryption.customDecrypt) {
+      const decryptedResult = SessionEncryption.customDecrypt(base64Ciphertext)
+      return decryptedResult
+    }
 
     const aesKey = await SessionEncryption.getAesKey()
 
