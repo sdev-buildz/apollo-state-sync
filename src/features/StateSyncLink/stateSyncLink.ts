@@ -1,6 +1,6 @@
 import { ApolloLink } from '@apollo/client'
 import type { createSharedClient } from 'graphql-shared-ws'
-import { catchError, finalize, from, map, switchMap } from 'rxjs'
+import { catchError, finalize, from, map, Observable, switchMap } from 'rxjs'
 import { restoringPersistedState } from '../../util/restoringPersistedState'
 import { synchronizationDebouncer } from '../../util/synchronizationDebouncer'
 
@@ -46,6 +46,23 @@ export const stateSyncLink = new ApolloLink((operation, forward) => {
       ? forward(operation)
       : from(restoringPersistedState.promise).pipe(
           switchMap(() => {
+            const cache = operation.client.cache
+            const diff = cache.diff<Record<string, unknown>>({
+              query: operation.query,
+              variables: operation.variables,
+              returnPartialData: false,
+              optimistic: false,
+            })
+
+            /** Whether all the queried data are in the cache after restore */
+            const fullCacheHit = diff.complete === true && !diff.missing
+
+            if (fullCacheHit)
+              return new Observable<ApolloLink.Result>((observer) => {
+                observer.next({ data: diff.result })
+                observer.complete()
+              })
+
             return forward(operation)
           })
         )
@@ -59,6 +76,7 @@ export const stateSyncLink = new ApolloLink((operation, forward) => {
       synchronizationDebouncer.graphqlRequestCompleted(operation)
     }),
     catchError((err) => {
+      console.log(err)
       synchronizationDebouncer.graphqlRequestCompleted(operation)
       throw err
     })
