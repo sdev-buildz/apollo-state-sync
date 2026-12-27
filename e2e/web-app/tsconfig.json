@@ -4,7 +4,8 @@
     "jsx": "react-jsx",
     "outDir": "./dist",
     "paths": {
-      "@types-gen-react-apollo": ["./generated/typescript-react-apollo"]
+      "@types-gen-react-apollo": ["./generated/typescript-react-apollo"],
+      "@@encryption-init": ["./web-client/lib//encryption-init"]
     }
   },
   "references": [
