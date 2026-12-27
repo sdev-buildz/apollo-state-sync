@@ -1,8 +1,15 @@
-import type { ApolloClient } from '@apollo/client'
-import { ApolloLink, execute, gql, Observable } from '@apollo/client'
+import {
+  ApolloClient,
+  ApolloLink,
+  execute,
+  gql,
+  InMemoryCache,
+  Observable,
+} from '@apollo/client'
 import { waitForNextTick } from '@root/src/util/waitForNextTick'
 import { OperationTypeNode, print } from 'graphql'
 import type { Sink, SubscribePayload } from 'graphql-ws'
+import { setTimeout } from 'node:timers/promises'
 import type { Subscriber } from 'rxjs'
 import { type Observer } from 'rxjs'
 import { typedObjectEntries } from 'ts-strict-utils'
@@ -125,23 +132,58 @@ describe('StateSyncLink', () => {
     }
   })
 
-  test('GraphQL requests wait until persisted state restoration completes.', async () => {
-    restoringPersistedState.restoreStarted = true
+  test.each<{ hitType: 'full' | 'partial' | 'none' }>([
+    { hitType: 'full' },
+    { hitType: 'partial' },
+    { hitType: 'none' },
+  ])(
+    'GraphQL requests wait until persisted state restoration completes.',
+    async (testParams) => {
+      restoringPersistedState.restoreStarted = true
 
-    const subscription = execute(linkChain, operation1, {
-      client: {} as ApolloClient,
-    }).subscribe()
+      const client = new ApolloClient({
+        cache: new InMemoryCache(),
+        link: linkChain,
+      })
 
-    expect(terminatingLinkHandlerMock).not.toHaveBeenCalled()
-    await waitForNextTick()
-    expect(terminatingLinkHandlerMock).not.toHaveBeenCalled()
+      //  Initiating GraphQL request
+      const subscription = execute(linkChain, operation1, {
+        client,
+      }).subscribe()
 
-    restoringPersistedState.resolve(true)
-    await restoringPersistedState.isResolved
+      expect(terminatingLinkHandlerMock).not.toHaveBeenCalled()
+      await waitForNextTick()
+      expect(terminatingLinkHandlerMock).not.toHaveBeenCalled()
 
-    expect(terminatingLinkHandlerMock).toHaveBeenCalledTimes(1)
-    subscription.unsubscribe()
-  })
+      const testQuery = gql`
+        query testQuery {
+          field1
+          field2
+        }
+      `
+
+      await setTimeout(200)
+
+      if (testParams.hitType !== 'none')
+        // Cache gets filled during restoration
+        client.cache.writeQuery({
+          query: testQuery,
+          data:
+            testParams.hitType === 'full'
+              ? { field1: 'value1', field2: 'value1' }
+              : { field1: 'value1' },
+        })
+
+      restoringPersistedState.resolve(true)
+      await restoringPersistedState.promise
+
+      if (testParams.hitType !== 'none')
+        expect(terminatingLinkHandlerMock).not.toHaveBeenCalled()
+      else expect(terminatingLinkHandlerMock).toHaveBeenCalledTimes(1)
+
+      subscription.unsubscribe()
+    }
+  )
 
   test(`GraphQL request operations should be forwarded.`, () => {
     execute(linkChain, operation1, {
