@@ -62,10 +62,7 @@ Pass a secret key and nonce to encrypt persisted state locally with AES-GCM:
 ```ts
 import { SessionEncryption } from 'apollo-state-sync'
 
-await SessionEncryption.setParameters(
-  authToken,
-  '1,2,3,4,5,6,7,8,9,10,11,12'
-)
+SessionEncryption.setParameters(authToken, '1,2,3,4,5,6,7,8,9,10,11,12')
 ```
 
 You can also configure a secret key from a local-storage value. This is useful

@@ -48,7 +48,7 @@ describe('encryption', () => {
     `removes persisted state, if the user had logged out or the user session had expired`,
     async (testParams) => {
       //  User logs in
-      await SessionEncryption.setSecretKey('first-user-token')
+      SessionEncryption.setSecretKey('first-user-token')
 
       const expiresAt = Date.now() + 1000 * 60 * 60
       localStorage.setItem('a', '1')
@@ -66,7 +66,7 @@ describe('encryption', () => {
       expect(localStorage.getItem(persistedStateKey)).toBeDefined()
 
       //  User logs out
-      await SessionEncryption.setSecretKey(
+      SessionEncryption.setSecretKey(
         testParams.newUser ? 'second-user-token' : undefined
       )
 

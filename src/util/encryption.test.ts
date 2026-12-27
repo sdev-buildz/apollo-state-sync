@@ -74,8 +74,8 @@ describe('SessionEncryption', () => {
   })
 
   it('supports nonce ( IV - Initialization Vector ).', async () => {
-    await SessionEncryption.setSecretKey('test-secret')
-    await SessionEncryption.setNonce('1234')
+    SessionEncryption.setSecretKey('test-secret')
+    SessionEncryption.setNonce('1234')
 
     const plaintext = 'session state: \u4e16\u754c'
     const encrypted = await SessionEncryption.encryptText(plaintext)
@@ -86,10 +86,7 @@ describe('SessionEncryption', () => {
   })
 
   it('supports comma-separated nonce bytes and truncates long arrays.', async () => {
-    await SessionEncryption.setParameters(
-      'test-secret',
-      '1,2,3,4,5,6,7,8,9,10,11,12'
-    )
+    SessionEncryption.setParameters('test-secret', '1,2,3,4,5,6,7,8,9,10,11,12')
 
     const plaintext = 'session state'
     const encrypted = await SessionEncryption.encryptText(plaintext)
@@ -118,7 +115,7 @@ describe('SessionEncryption', () => {
   ])(
     'normalizes a nonce that is $description',
     async ({ nonce, expectedNonce }) => {
-      await SessionEncryption.setParameters('test-secret', nonce)
+      SessionEncryption.setParameters('test-secret', nonce)
 
       const encrypted = await SessionEncryption.encryptText('session state')
       const encryptedBytes = Uint8Array.from(atob(encrypted), (character) =>
@@ -130,11 +127,8 @@ describe('SessionEncryption', () => {
   )
 
   it('resets the key and nonce to their defaults.', async () => {
-    await SessionEncryption.setParameters(
-      'test-secret',
-      '1,2,3,4,5,6,7,8,9,10,11,12'
-    )
-    await SessionEncryption.resetParameters()
+    SessionEncryption.setParameters('test-secret', '1,2,3,4,5,6,7,8,9,10,11,12')
+    SessionEncryption.resetParameters()
     const plaintext = 'session state'
     await expect(SessionEncryption.encryptText(plaintext)).resolves.toBe(
       plaintext
