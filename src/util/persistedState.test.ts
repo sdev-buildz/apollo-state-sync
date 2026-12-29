@@ -43,6 +43,24 @@ describe('when window is undefined', () => {
   })
 })
 
+test('serializes concurrent partial updates.', async () => {
+  SessionEncryption.resetParameters()
+  await setPersistedState(
+    { cache: {}, expiresAt: Date.now() + 1000 * 60, reactiveVars: {} },
+    true
+  )
+
+  await Promise.all([
+    updatePersistedState({ reactiveVars: { first: 1 } }),
+    updatePersistedState({ reactiveVars: { second: 2 } }),
+  ])
+
+  expect((await getPersistedState())?.reactiveVars).toStrictEqual({
+    first: 1,
+    second: 2,
+  })
+})
+
 describe('encryption', () => {
   it.each<{ newUser: boolean }>([{ newUser: false }, { newUser: true }])(
     `removes persisted state, if the user had logged out or the user session had expired`,

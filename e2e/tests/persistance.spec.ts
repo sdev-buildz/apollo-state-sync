@@ -4,6 +4,7 @@ import {
   type BrowserContext,
   type Page,
 } from '@playwright/test'
+import { waitForNextTick } from '@root/src/util/waitForNextTick'
 import { deserialize } from 'canonical-serialization'
 import { getLocators } from '../getLocators'
 import { fulfillUsingMockServer } from '../setupMockServer'
@@ -121,9 +122,10 @@ test.describe('persistance', () => {
       await page1.goto('/')
       await waitForDebounce(page1)
 
-      expect(gqlRequestsCounts.page1).toBeGreaterThan(
-        gqlRequestsCounts.prev.page1
-      )
+      await expect
+        .poll(() => gqlRequestsCounts.page1, { intervals: [50] })
+        .toBeGreaterThan(gqlRequestsCounts.prev.page1)
+
       gqlRequestsCounts.prev.page1 = gqlRequestsCounts.page1
       queriedValue = await locators.page1.queriedValue.innerText()
     })
@@ -142,11 +144,11 @@ test.describe('persistance', () => {
     const pageReloadUsesPersisted = async (isPage4 = false) => {
       const page = isPage4 ? page4 : page1
       const pageKey = isPage4 ? 'page4' : 'page1'
-
       await page.reload()
       await waitForDebounce(page)
 
-      test.step('no network requests should have been made because all the data are restored from persistant storage', () => {
+      await test.step('no network requests should have been made because all the data are restored from persistant storage', async () => {
+        await page4.clock.fastForward(500)
         expect(gqlRequestsCounts[pageKey]).toBe(gqlRequestsCounts.prev[pageKey])
       })
 
@@ -161,7 +163,7 @@ test.describe('persistance', () => {
       await page2.goto('/')
       await waitForDebounce(page1)
 
-      test.step('no network requests should have been made because all the data are restored from persistant storage', () => {
+      await test.step('no network requests should have been made because all the data are restored from persistant storage', () => {
         expect(gqlRequestsCounts.page2).toBe(gqlRequestsCounts.prev.page2)
       })
 
@@ -174,7 +176,7 @@ test.describe('persistance', () => {
       await page3.goto('/')
       await waitForDebounce(page3)
 
-      test.step('no network requests should have been made because all the data are restored from persistant storage', () => {
+      await test.step('no network requests should have been made because all the data are restored from persistant storage', () => {
         expect(gqlRequestsCounts.page3).toBe(gqlRequestsCounts.prev.page3)
       })
 
@@ -222,10 +224,12 @@ test.describe('persistance', () => {
         isServerSide: boolean = false,
         restores: boolean = false
       ) => {
+        // Configure the SessionEncryption
         if (isServerSide) await setServerSideEncryption(deleteToken)
         else await setAuthToken(authToken, deleteToken)
-        await page4.reload()
 
+        await page4.reload()
+        if (isServerSide) await page4.clock.fastForward(500)
         await waitForDebounce(page4)
         if (restores) {
           await expect(locators.page4.queriedValue).toHaveText(queriedValue)
@@ -234,24 +238,27 @@ test.describe('persistance', () => {
         } else {
           await expect(locators.page4.queriedValue).not.toHaveText(queriedValue)
           await expect(locators.page4.rvarValue).not.toHaveText(newRvarValue)
-          expect(gqlRequestsCounts.page4).toBeGreaterThan(
-            gqlRequestsCounts.prev.page4
-          )
+          await expect
+            .poll(() => gqlRequestsCounts.page4, { intervals: [50] })
+            .toBeGreaterThan(gqlRequestsCounts.prev.page4)
         }
 
         gqlRequestsCounts.prev.page4 = gqlRequestsCounts.page4
         queriedValue = await locators.page4.queriedValue.innerText()
-
+        await waitForNextTick()
         /**
          *  The state will be restored when there are no custom functions for encryption,
          *    in which case the persisted state will not be encrypted.
          */
         if (!deleteToken) {
           await test.step('the encrypted state cannot be deserialized before decryption.', async () => {
+            await expect
+              .poll(() => page4.localStorage.getItem(persistedStateLsKey))
+              .toBeTruthy()
             const persistedString =
               await page4.localStorage.getItem(persistedStateLsKey)
 
-            expect(persistedString).toBeDefined()
+            expect(persistedString).toBeTruthy()
             expect(() => deserialize(persistedString!)).toThrow()
           })
         }
@@ -264,14 +271,15 @@ test.describe('persistance', () => {
       for (const encMode of encryptionModes) {
         await test.step(`Enabling encryption with ${encMode} encryption, ignores previous unencrypted state.`, async () => {
           await page4.goto('/')
-
           if (encMode === 'server-side')
             await setEncryptionAndReload(undefined, undefined, true)
           else await setEncryptionAndReload()
         })
 
-        await test.step('setting reactive variable ', async () =>
-          await updateRvar('page4'))
+        await test.step('setting reactive variable ', async () => {
+          await updateRvar('page4')
+          if (encMode === 'server-side') await page4.waitForTimeout(2000)
+        })
 
         await test.step(`Reloading the page with same ${encMode === 'server-side' ? 'server-side encryption' : 'auth-token for encryption'}, uses persisted state`, async () =>
           await pageReloadUsesPersisted(true))

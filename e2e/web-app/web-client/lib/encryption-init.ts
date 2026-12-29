@@ -6,6 +6,7 @@
  */
 
 import { SessionEncryption } from 'apollo-state-sync'
+import { firstValueFrom, timer } from 'rxjs'
 
 /**
  * Initialize the encryption based on configurations from local storage.
@@ -13,16 +14,18 @@ import { SessionEncryption } from 'apollo-state-sync'
  */
 const customEncrypt = localStorage.getItem('custom-encrypt')
 if (customEncrypt === 'true') {
-  SessionEncryption.setCustomEncrypt(
-    async (plainText) => `encrpytion-padding-${plainText}`
-  )
+  SessionEncryption.setCustomEncrypt(async (plainText) => {
+    await firstValueFrom(timer(500))
+    return `encrpytion-padding-${plainText}`
+  })
 }
 
 const customDeccrypt = localStorage.getItem('custom-decrypt')
 if (customDeccrypt === 'true') {
-  SessionEncryption.setCustomDecrypt(async (encryptedString) =>
-    encryptedString.slice('encrpytion-padding-'.length)
-  )
+  SessionEncryption.setCustomDecrypt(async (encryptedString) => {
+    await firstValueFrom(timer(500))
+    return encryptedString.slice('encrpytion-padding-'.length)
+  })
 }
 const authToken = localStorage.getItem('auth-token-value')
 
