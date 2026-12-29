@@ -14,7 +14,20 @@ export const tokenKey = 'auth-token'
  */
 export const authToken = '12341234'
 
-SessionEncryption.setTokenKey(tokenKey)
+// SessionEncryption.setTokenKey(tokenKey)
+SessionEncryption.setCustomEncrypt(async (text) => {
+  const prom = Promise.withResolvers<void>()
+  setTimeout(() => prom.resolve(), 200)
+  await prom.promise
+  return text
+})
+
+SessionEncryption.setCustomDecrypt(async (enc) => {
+  const prom = Promise.withResolvers<void>()
+  setTimeout(() => prom.resolve(), 200)
+  await prom.promise
+  return enc
+})
 
 /**
  * Type for the {@link AppContext}

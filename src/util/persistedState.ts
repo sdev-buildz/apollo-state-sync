@@ -12,6 +12,8 @@ export type PersistedStateType = {
   expiresAt: number
 }
 
+let persistedStateUpdateQueue: Promise<void> = Promise.resolve()
+
 /**
  * LocalStorage key for persisted state.
  */
@@ -83,14 +85,21 @@ export const setPersistedState = async (
 export const updatePersistedState = async (
   state: Partial<PersistedStateType>
 ): Promise<void> => {
-  const lastSetState = await getPersistedState()
-  const stateToSet: PersistedStateType = {
-    cache: state.cache ?? lastSetState?.cache ?? {},
-    reactiveVars: { ...lastSetState?.reactiveVars, ...state.reactiveVars },
-    expiresAt:
-      state.expiresAt ??
-      lastSetState?.expiresAt ??
-      Date.now() + (globalConfig.persistedCacheExpiryMilliseconds ?? 0),
-  }
-  await setPersistedState(stateToSet)
+  const update = persistedStateUpdateQueue
+    .catch(() => undefined)
+    .then(async () => {
+      const lastSetState = await getPersistedState()
+      const stateToSet: PersistedStateType = {
+        cache: state.cache ?? lastSetState?.cache ?? {},
+        reactiveVars: { ...lastSetState?.reactiveVars, ...state.reactiveVars },
+        expiresAt:
+          state.expiresAt ??
+          lastSetState?.expiresAt ??
+          Date.now() + (globalConfig.persistedCacheExpiryMilliseconds ?? 0),
+      }
+      await setPersistedState(stateToSet, true)
+    })
+
+  persistedStateUpdateQueue = update
+  await update
 }
