@@ -2,6 +2,10 @@
 import { clientHandles } from '@packages/common-utils/mocks'
 import { beforeAll, beforeEach, vi } from 'vitest'
 import { SessionEncryption } from './src/util/encryption'
+import {
+  resetLock,
+  setPersistedStateInMemoryCopy,
+} from './src/util/persistedState'
 import { restoringPersistedState } from './src/util/restoringPersistedState'
 
 beforeAll(() => {
@@ -12,8 +16,9 @@ beforeEach(() => {
   vi.clearAllMocks()
   clientHandles.splice(0, clientHandles.length)
   SessionEncryption.resetParameters()
-
+  setPersistedStateInMemoryCopy(undefined)
   resetRestoreState()
+  resetLock()
 })
 
 /** Reset the state of restoring persisted state used to track async decryption. */

@@ -43,7 +43,7 @@ describe('when window is undefined', () => {
   })
 })
 
-test('serializes concurrent partial updates.', async () => {
+it('maintains causal consistency among persist operations.', async () => {
   SessionEncryption.resetParameters()
   await setPersistedState(
     { cache: {}, expiresAt: Date.now() + 1000 * 60, reactiveVars: {} },
@@ -69,8 +69,6 @@ describe('encryption', () => {
       SessionEncryption.setSecretKey('first-user-token')
 
       const expiresAt = Date.now() + 1000 * 60 * 60
-      localStorage.setItem('a', '1')
-      console.log(localStorage.getItem('a'))
       // State is persisted
       await setPersistedState({
         cache: {},

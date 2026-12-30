@@ -278,7 +278,7 @@ test.describe('persistance', () => {
 
         await test.step('setting reactive variable ', async () => {
           await updateRvar('page4')
-          if (encMode === 'server-side') await page4.waitForTimeout(2000)
+          if (encMode === 'server-side') await page4.clock.fastForward(500)
         })
 
         await test.step(`Reloading the page with same ${encMode === 'server-side' ? 'server-side encryption' : 'auth-token for encryption'}, uses persisted state`, async () =>

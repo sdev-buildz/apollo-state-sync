@@ -12,7 +12,26 @@ export type PersistedStateType = {
   expiresAt: number
 }
 
-let persistedStateUpdateQueue: Promise<void> = Promise.resolve()
+/**
+ * Reflects the unencrypted value of the persisted state.
+ * Useful especially when the encryption is done server side,
+ *  causing milliseconds of delays.
+ */
+const persistedStateInMemoryCopy: {
+  state: PersistedStateType | undefined
+} = {
+  state: undefined,
+}
+
+/**
+ * Setter for {@link persistedStateInMemoryCopy.state}.
+ * Eported for resetting between unit test runs, since they share the same thread.
+ */
+export const setPersistedStateInMemoryCopy = (
+  newState: (typeof persistedStateInMemoryCopy)['state']
+) => {
+  persistedStateInMemoryCopy.state = newState
+}
 
 /**
  * LocalStorage key for persisted state.
@@ -31,6 +50,16 @@ export const getPersistedState = async (): Promise<
 > => {
   try {
     if (typeof window === 'undefined') return undefined
+
+    // If the state is already in in-memory cache, return it.
+    if (persistedStateInMemoryCopy.state) {
+      if ((persistedStateInMemoryCopy.state?.expiresAt ?? 0) <= Date.now()) {
+        return undefined
+      }
+      return persistedStateInMemoryCopy.state
+    }
+
+    // Get the state from the local storage.
     const stringifiedState = localStorage.getItem(persistedStateKey)
     if (!stringifiedState) return
     const persistedState = deserialize(
@@ -44,11 +73,46 @@ export const getPersistedState = async (): Promise<
     if ((persistedState?.expiresAt ?? 0) <= Date.now()) {
       return undefined
     }
+
+    // Set the in-memory cache
+    setPersistedStateInMemoryCopy(persistedState)
+
     return persistedState
   } catch (error) {
     // If decryption fails, the user must have logged out or the current user must be a different user.
+    setPersistedStateInMemoryCopy(undefined)
     localStorage.removeItem(persistedStateKey)
   }
+}
+
+/**
+ * Persists the new state.
+ * Handles encryption.
+ */
+const commitPersistedState = async (
+  /** The new state to persist */
+  newState: PersistedStateType,
+  /**
+   * Used to avoid persisting outdated states.
+   * Used to avoid race conditions caused by arbitrary completion of encryptText calls.
+   * @example Persisted latest state could be overwritten by an outdated state, if
+   *  network request to encrypt the outdated state arrives late after that of the latest state.
+   */
+  abortSignal: AbortSignal
+) => {
+  if (abortSignal.aborted) return
+  const encryptedState = await SessionEncryption.encryptText(
+    canonicalSerialization(newState)
+  )
+
+  if (abortSignal.aborted) return
+  localStorage.setItem(persistedStateKey, encryptedState)
+}
+
+const abortStalePersistance: {
+  abortController: AbortController | undefined
+} = {
+  abortController: undefined,
 }
 
 /**
@@ -68,11 +132,25 @@ export const setPersistedState = async (
     const previousExpiresAt = (await getPersistedState())?.expiresAt
     state.expiresAt = previousExpiresAt ?? state.expiresAt
   }
-  localStorage.setItem(
-    persistedStateKey,
-    await SessionEncryption.encryptText(canonicalSerialization(state))
+  setPersistedStateInMemoryCopy(state)
+
+  abortStalePersistance.abortController?.abort()
+
+  abortStalePersistance.abortController = new AbortController()
+
+  await commitPersistedState(
+    state,
+    abortStalePersistance.abortController.signal
   )
 }
+
+let persistanceLock: PromiseWithResolvers<void> | undefined = undefined
+
+/**
+ * In unit testing, used to reset lock state between test case runs,
+ *  since they run in the same thread.  
+ */
+export const resetLock = () => (persistanceLock = undefined)
 
 /**
  * Merges a partial update into the persisted Apollo Client state.
@@ -85,21 +163,37 @@ export const setPersistedState = async (
 export const updatePersistedState = async (
   state: Partial<PersistedStateType>
 ): Promise<void> => {
-  const update = persistedStateUpdateQueue
-    .catch(() => undefined)
-    .then(async () => {
-      const lastSetState = await getPersistedState()
-      const stateToSet: PersistedStateType = {
-        cache: state.cache ?? lastSetState?.cache ?? {},
-        reactiveVars: { ...lastSetState?.reactiveVars, ...state.reactiveVars },
-        expiresAt:
-          state.expiresAt ??
-          lastSetState?.expiresAt ??
-          Date.now() + (globalConfig.persistedCacheExpiryMilliseconds ?? 0),
-      }
-      await setPersistedState(stateToSet, true)
-    })
+  // acquire lock
+  if (persistanceLock) await persistanceLock.promise
+  persistanceLock = Promise.withResolvers()
+  // lock is acquired
 
-  persistedStateUpdateQueue = update
-  await update
+  const lastSetState = await getPersistedState()
+  const stateToSet: PersistedStateType = {
+    cache: state.cache ?? lastSetState?.cache ?? {},
+    reactiveVars: { ...lastSetState?.reactiveVars, ...state.reactiveVars },
+    expiresAt:
+      state.expiresAt ??
+      lastSetState?.expiresAt ??
+      Date.now() + (globalConfig.persistedCacheExpiryMilliseconds ?? 0),
+  }
+
+  setPersistedStateInMemoryCopy(stateToSet)
+
+  // release lock
+  persistanceLock.resolve()
+  // lock is released
+
+  // persist into local storage
+
+  // cancel any pending encryption
+  abortStalePersistance.abortController?.abort()
+
+  abortStalePersistance.abortController = new AbortController()
+
+  // commit into local storage
+  await commitPersistedState(
+    stateToSet,
+    abortStalePersistance.abortController.signal
+  )
 }

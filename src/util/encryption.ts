@@ -1,3 +1,5 @@
+import { setPersistedStateInMemoryCopy } from './persistedState'
+
 /**
  *  AES-GCM 256-bit encryption for session data.
  *  Can use session token, auth-token, user password, etc... as the secret key.
@@ -44,6 +46,7 @@ export class SessionEncryption {
 
   /** Set the value of auth-token or session-token with which the persisted state will be encrypted */
   public static setSecretKey(secretKey: string | undefined) {
+    setPersistedStateInMemoryCopy(undefined)
     SessionEncryption.secretKey = secretKey
   }
 
@@ -51,6 +54,7 @@ export class SessionEncryption {
    * Set the local storage key of the session-token or auth-token.
    */
   public static setTokenKey(lsKey: typeof SessionEncryption.lsKey) {
+    setPersistedStateInMemoryCopy(undefined)
     SessionEncryption.lsKey = lsKey
   }
 

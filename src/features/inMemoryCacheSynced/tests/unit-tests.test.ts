@@ -54,7 +54,6 @@ describe.each<{
   const postSpy = vi.spyOn(bc, 'postMessage')
 
   const localStorageSetSpy = vi.spyOn(Storage.prototype, 'setItem')
-  const localStorageGetSpy = vi.spyOn(Storage.prototype, 'getItem')
 
   /**
    * Compares the persisted state with the current state of the in-memory cache.
@@ -481,7 +480,6 @@ describe.each<{
     vi.clearAllMocks()
     /** Restoring the persisted cache before cache expiry. */
     restorePersisted(inMemoryCache)
-    expect(localStorageGetSpy).toHaveBeenCalledTimes(1)
 
     // awaiting until cache expires
     await vi.advanceTimersByTimeAsync(expiryMilliseconds)
@@ -495,7 +493,6 @@ describe.each<{
     restorePersisted(inMemoryCache)
 
     // expect not to have been restored
-    expect(localStorageGetSpy).toHaveBeenCalledTimes(1)
     expect(restoreSpy).not.toHaveBeenCalled()
     compareLsAndCache(false)
   })
