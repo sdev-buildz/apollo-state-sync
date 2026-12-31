@@ -235,7 +235,24 @@ describe('StateSyncLink', () => {
 
     if (!testParams.forwards)
       expect(terminatingLinkHandlerMock).not.toHaveBeenCalled()
-    else expect(terminatingLinkHandlerMock).toHaveBeenCalledTimes(1)
+    else {
+      expect(terminatingLinkHandlerMock).toHaveBeenCalledTimes(1)
+
+      if (testParams.hitType === 'partial') {
+        const forwardedOperation = vi.mocked(terminatingLinkHandlerMock).mock
+          .calls[0]?.[0]
+        if (!forwardedOperation)
+          throw new Error('Expected the partial query to be forwarded.')
+
+        expect(print(forwardedOperation.query)).toBe(
+          print(gql`
+            query testJestQuery1 {
+              field2
+            }
+          `)
+        )
+      }
+    }
 
     subscription.unsubscribe()
   })

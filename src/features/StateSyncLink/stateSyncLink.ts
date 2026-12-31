@@ -3,6 +3,7 @@ import type { createSharedClient } from 'graphql-shared-ws'
 import { catchError, finalize, from, map, Observable, switchMap } from 'rxjs'
 import { restoringPersistedState } from '../../util/restoringPersistedState'
 import { synchronizationDebouncer } from '../../util/synchronizationDebouncer'
+import { pruneQueryToMissing } from './prune-hit'
 
 /**
  * A non-terminating {@link ApolloLink}, which tracks the count of in-flight GraphQL requests.
@@ -67,7 +68,15 @@ export const stateSyncLink = new ApolloLink((operation, forward) => {
                 observer.complete()
               })
 
-            return forward(operation)
+            const missing = diff.missing?.missing
+            if (!missing) return forward(operation)
+
+            const query = pruneQueryToMissing(
+              operation.query,
+              missing,
+              operation.operationName
+            )
+            return forward({ ...operation, query })
           })
         )
 
