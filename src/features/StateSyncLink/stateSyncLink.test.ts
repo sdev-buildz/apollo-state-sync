@@ -132,58 +132,113 @@ describe('StateSyncLink', () => {
     }
   })
 
-  test.each<{ hitType: 'full' | 'partial' | 'none' }>([
-    { hitType: 'full' },
-    { hitType: 'partial' },
-    { hitType: 'none' },
-  ])(
-    'GraphQL requests wait until persisted state restoration completes.',
-    async (testParams) => {
-      restoringPersistedState.restoreStarted = true
+  test.each<{
+    hitType: 'full' | 'partial' | 'none'
+    operationType: OperationTypeNode
+    awaits: boolean
+    forwards: boolean
+    testTitle: string
+  }>([
+    {
+      hitType: 'full',
+      operationType: 'query',
+      awaits: true,
+      forwards: false,
+      testTitle:
+        'GraphQL query reqs await restoration, and skips on full cache hit.',
+    },
+    {
+      hitType: 'partial',
+      operationType: 'query',
+      awaits: true,
+      forwards: true,
+      testTitle:
+        'GraphQL query reqs await restoration, and forwards on partial cache hit.',
+    },
+    {
+      hitType: 'none',
+      operationType: 'query',
+      awaits: true,
+      forwards: true,
+      testTitle:
+        'GraphQL query reqs await restoration, and forwards on cache miss.',
+    },
+    {
+      hitType: 'full',
+      operationType: 'mutation',
+      awaits: false,
+      forwards: true,
+      testTitle: `GraphQL mutation reqs don't await restoration, and are forwarded.`,
+    },
+    {
+      hitType: 'full',
+      operationType: 'subscription',
+      awaits: false,
+      forwards: true,
+      testTitle: `GraphQL subcription reqs await restoration, and are forwarded`,
+    },
+  ])('$testTitle', async (testParams) => {
+    restoringPersistedState.restoreStarted = true
 
-      const client = new ApolloClient({
-        cache: new InMemoryCache(),
-        link: linkChain,
+    const client = new ApolloClient({
+      cache: new InMemoryCache(),
+      link: linkChain,
+    })
+
+    const testOperation: ApolloLink.Operation = {
+      ...testOperationBase,
+      operationType: testParams.operationType,
+      operationName: 'testJestQuery1',
+      query: gql`
+          ${testParams.operationType} testJestQuery1 {
+            field1
+            field2
+          }
+        `,
+    }
+
+    //  Initiating GraphQL request
+    const subscription = execute(linkChain, testOperation, {
+      client,
+    }).subscribe()
+
+    if (!testParams.awaits) {
+      expect(terminatingLinkHandlerMock).toHaveBeenCalledTimes(1)
+      return
+    }
+
+    expect(terminatingLinkHandlerMock).not.toHaveBeenCalled()
+    await waitForNextTick()
+    expect(terminatingLinkHandlerMock).not.toHaveBeenCalled()
+
+    const testWriteQuery = gql`
+      query testQuery {
+        field1
+        ${testParams.hitType === 'partial' ? '' : 'field2'}
+      }
+    `
+
+    await setTimeout(200)
+
+    if (testParams.hitType !== 'none')
+      // Cache gets filled during restoration
+      client.cache.writeQuery({
+        query: testWriteQuery,
+        data:
+          testParams.hitType === 'full'
+            ? { field1: 'value1', field2: 'value1' }
+            : { field1: 'value1' },
       })
 
-      //  Initiating GraphQL request
-      const subscription = execute(linkChain, operation1, {
-        client,
-      }).subscribe()
+    restoringPersistedState.resolve(true)
+    await restoringPersistedState.promise
 
+    if (!testParams.forwards)
       expect(terminatingLinkHandlerMock).not.toHaveBeenCalled()
-      await waitForNextTick()
-      expect(terminatingLinkHandlerMock).not.toHaveBeenCalled()
+    else expect(terminatingLinkHandlerMock).toHaveBeenCalledTimes(1)
 
-      const testQuery = gql`
-        query testQuery {
-          field1
-          field2
-        }
-      `
-
-      await setTimeout(200)
-
-      if (testParams.hitType !== 'none')
-        // Cache gets filled during restoration
-        client.cache.writeQuery({
-          query: testQuery,
-          data:
-            testParams.hitType === 'full'
-              ? { field1: 'value1', field2: 'value1' }
-              : { field1: 'value1' },
-        })
-
-      restoringPersistedState.resolve(true)
-      await restoringPersistedState.promise
-
-      if (testParams.hitType !== 'none')
-        expect(terminatingLinkHandlerMock).not.toHaveBeenCalled()
-      else expect(terminatingLinkHandlerMock).toHaveBeenCalledTimes(1)
-
-      subscription.unsubscribe()
-    }
-  )
+    subscription.unsubscribe()
+  })
 
   test(`GraphQL request operations should be forwarded.`, () => {
     execute(linkChain, operation1, {

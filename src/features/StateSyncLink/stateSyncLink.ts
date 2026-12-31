@@ -6,6 +6,8 @@ import { synchronizationDebouncer } from '../../util/synchronizationDebouncer'
 
 /**
  * A non-terminating {@link ApolloLink}, which tracks the count of in-flight GraphQL requests.
+ * Used to debounce the syncing to avoid race conditions.
+ * Used to avoid redundant network requests when the persisted cache is being restored.
  * @remarks
  * This link is **required** when using the `apollo-state-sync` library.
  * @see [diagram](assets/sync-debouncer.png) that explains the logic with an example.
@@ -42,9 +44,11 @@ export const stateSyncLink = new ApolloLink((operation, forward) => {
 
   const response$ =
     restoringPersistedState.isResolved ||
-    !restoringPersistedState.restoreStarted
+    !restoringPersistedState.restoreStarted ||
+    operation.operationType === 'mutation'
       ? forward(operation)
-      : from(restoringPersistedState.promise).pipe(
+      : // Wait unitl persisted state gets restored
+        from(restoringPersistedState.promise).pipe(
           switchMap(() => {
             const cache = operation.client.cache
             const diff = cache.diff<Record<string, unknown>>({
